@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Telopiaキー">
+<link rel="apple-touch-icon" href="s-azbk5pw405-icon.png">
+<title>Telopiaキー</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#111318;color:#e8eaf0;font-family:-apple-system,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%}
+.w{max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 24px) 20px 40px}
+h1{font-size:22px;margin:0 0 4px}p.s{color:#9aa0ad;font-size:13px;margin:0 0 18px}
+.card{background:#1a1c22;border:1px solid #2b2f39;border-radius:16px;padding:18px;margin-top:14px}
+label{display:block;font-size:13px;color:#a8adba;margin:0 0 6px}
+input{width:100%;background:#0d0f13;color:#fff;border:1px solid #333846;border-radius:12px;padding:14px;font-size:18px}
+button{width:100%;margin-top:12px;padding:15px;border-radius:12px;border:0;background:#ff3355;color:#fff;font-weight:700;font-size:17px}
+button.s{background:#2a2e38}button:active{opacity:.7}
+.out{font-family:Menlo,monospace;font-size:14px;background:#0d0f13;border:1px dashed #3a3f4d;border-radius:12px;padding:12px;word-break:break-all;margin-top:12px;white-space:pre-wrap;user-select:all;-webkit-user-select:all}
+.err{color:#ff8a9c;font-size:14px;margin-top:10px;min-height:1em}.ok{color:#7be0a4;font-size:14px;margin-top:8px;min-height:1em}
+.hide{display:none}.u{position:absolute;left:-9999px;opacity:0}
+</style></head><body><div class="w">
+<h1>Telopia キー発行</h1><p class="s">外出先でライセンスキーを発行します</p>
+
+<form id="lock" class="card" autocomplete="on">
+<input class="u" type="text" name="username" autocomplete="username" value="Telopia販売者" tabindex="-1" aria-hidden="true">
+<label for="pw">パスワード</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" required>
+<button type="submit" id="go">開く</button>
+<div class="err" id="perr"></div>
+</form>
+
+<div id="main" class="hide">
+<div class="card">
+<label for="oid">BOOTHの注文番号（数字）</label>
+<input id="oid" inputmode="numeric" pattern="[0-9]*" placeholder="例：12345678" autocomplete="off">
+<button id="gen">キーを発行</button>
+<div class="err" id="gerr"></div>
+<div id="kout" class="hide">
+<div class="out" id="kshow"></div>
+<button id="cm">BOOTHメッセージ文面をコピー</button>
+<button class="s" id="ck">キーだけコピー</button>
+<div class="ok" id="cok"></div>
+</div>
+</div>
+<button class="s" id="lockbtn" style="margin-top:22px">閉じる（鍵をかける）</button>
+</div>
+</div>
+<script>
+const DATA={"v":1,"salt":"8+eQW0fHW1N+aFXUdBFGmg==","iv":"LSQnK3RMSorQLZiC","iter":600000,"ct":"KB+4LfP9H72EolsZzEPr4LV1E8lISJ/4vgOA1+vGtXUIgNg/hAMfr15oYK8WtBMFSNewrxkZ7c3p0M/ImNEyKn0sj55h8FpKNAxmpdyyrZfX0h2MgI2uE0I5Gau+egEOL4AaoeUpS/bosLToN94Cegbt1GCD9KEuWksEtEazOmYdHANtWsbWT6yM/Lt16L3f6PiFejgU1lUelBi5TQDfzckVBxxYJX6SRQAh/txkcpUbnlsyGidcuxWQlmpx03zD"};
+const B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const b32=u=>{let bits=0,val=0,o='';for(const b of u){val=(val<<8)|b;bits+=8;while(bits>=5){o+=B32[(val>>(bits-5))&31];bits-=5}}if(bits>0)o+=B32[(val<<(5-bits))&31];return o};
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const enc=new TextEncoder(),$=id=>document.getElementById(id);
+let KEY=null,LAST={k:'',msg:''};
+$('lock').onsubmit=async e=>{e.preventDefault();$('perr').textContent='';$('go').textContent='確認中…';$('go').disabled=true;
+ try{const base=await crypto.subtle.importKey('raw',enc.encode($('pw').value),'PBKDF2',false,['deriveKey']);
+  const ak=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(DATA.salt),iterations:DATA.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(DATA.iv)},ak,ub(DATA.ct));
+  const jwk=JSON.parse(new TextDecoder().decode(plain));
+  KEY=await crypto.subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  $('pw').value='';$('lock').classList.add('hide');$('main').classList.remove('hide');$('oid').focus();
+ }catch(err){$('perr').textContent='パスワードが違います';}
+ $('go').textContent='開く';$('go').disabled=false};
+$('gen').onclick=async()=>{$('gerr').textContent='';$('cok').textContent='';
+ const id=parseInt($('oid').value.replace(/\D/g,''),10);
+ if(!id||id>4294967295){$('gerr').textContent='注文番号を数字で入れてください';return}
+ const day=Math.max(0,Math.floor((Date.now()-Date.UTC(2026,0,1))/864e5));
+ const pl=new Uint8Array([1,(id>>>24)&255,(id>>>16)&255,(id>>>8)&255,id&255,(day>>8)&255,day&255]);
+ const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},KEY,new Uint8Array([...enc.encode('TELOPIA-LIC'),...pl])));
+ const k='TLP1-'+b32(new Uint8Array([...pl,...sig])).match(/.{1,5}/g).join('-');
+ const msg=`ご購入ありがとうございます！\nTelopia（テロピア）のライセンスキーをお送りします。\n\n${k}\n\n【認証のしかた】\nTelopia.html を Google Chrome で開き、画面左上の「お試し中」または「体験版」の表示を押して、\nキーをまるごと貼り付けて「認証する」を押してください。\n\n※ご本人が使うPC 2台までご利用いただけます。\n※キーの共有・譲渡・再配布はご遠慮ください。\nアップデートはBOOTHの購入履歴から無料でダウンロードできます。`;
+ LAST={k,msg};$('kshow').textContent=k;$('kout').classList.remove('hide')};
+const copy=async(t,label)=>{try{await navigator.clipboard.writeText(t);$('cok').textContent=label+'をコピーしました。BOOTHアプリに貼り付けてください'}catch(e){$('cok').textContent='コピーできませんでした。上のキーを長押ししてコピーしてください'}};
+$('cm').onclick=()=>copy(LAST.msg,'メッセージ文面');$('ck').onclick=()=>copy(LAST.k,'キー');
+$('lockbtn').onclick=()=>{KEY=null;LAST={k:'',msg:''};$('oid').value='';$('kout').classList.add('hide');$('main').classList.add('hide');$('lock').classList.remove('hide')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&KEY){window.__hid=Date.now()}else if(KEY&&window.__hid&&Date.now()-window.__hid>5*60e3){$('lockbtn').click()}});
+</script></body></html>
